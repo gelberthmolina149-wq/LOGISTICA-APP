@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from config import RUTA_BASE_MAESTRA
 from procesador import cargar_y_limpiar_datos, procesar_seguimiento_diario
 from utils.procesador import validar_columnas
+from utils.ui import inject_css
 from modulos import (
     tablero, salud_operativa, historial, tareas, equipo, laboratorio,
     historial_cliente, semaforo, zonas_excluidas, motor_cobertura, trazabilidad,
@@ -16,6 +17,7 @@ from modulos import (
 )
 
 st.set_page_config(page_title="NeoLogis - BI Logística", page_icon="📦", layout="wide")
+inject_css()
 
 # ============================================================
 # FUNCIÓN DE FILTROS — DEFINIDA ANTES DE USARSE
@@ -48,8 +50,16 @@ def _aplicar_filtros_sidebar(df):
 # ============================================================
 # INTERFAZ LATERAL (SIDEBAR) & NAVEGACIÓN CENTRAL
 # ============================================================
-st.sidebar.title("📦 NeoLogis")
-st.sidebar.markdown("*Business Intelligence para Dropshipping*")
+st.sidebar.markdown(
+    """
+    <div style="text-align:center; padding: 6px 0 14px 0;">
+        <div style="font-size:2.2rem; line-height:1;">📦</div>
+        <div style="font-size:1.3rem; font-weight:800; letter-spacing:0.02em;">NeoLogis</div>
+        <div style="font-size:0.78rem; opacity:0.75;">Business Intelligence para Dropshipping</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 st.sidebar.markdown("---")
 
 modulos = {

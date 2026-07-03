@@ -11,6 +11,7 @@ from config import (
     RUTA_GASTO_PAUTA_PRODUCTO,
 )
 from utils.procesador import cargar_json, guardar_json
+from utils.ui import style_estatus_df
 
 ESCENARIOS_ENTREGA = [100, 90, 80, 70, 60, 50]
 ESTADOS_DESCARGABLES = {
@@ -172,7 +173,8 @@ def render(df):
         st.metric("Guías Estancadas", len(estancados))
         if not estancados.empty:
             columnas = [c for c in ["ID", "NUMERO_GUIA", "PRODUCTO", "ESTATUS_BASE", "TRANSPORTADORA", "CIUDAD_DESTINO", "DIAS_SIN_MOVIMIENTO"] if c in estancados.columns]
-            st.dataframe(estancados[columnas].sort_values("DIAS_SIN_MOVIMIENTO", ascending=False), use_container_width=True)
+            tabla_estancados = estancados[columnas].sort_values("DIAS_SIN_MOVIMIENTO", ascending=False)
+            st.dataframe(style_estatus_df(tabla_estancados), use_container_width=True)
         st.markdown("---")
 
     # ============================================================
@@ -329,4 +331,4 @@ def render(df):
             st.rerun()
 
     st.subheader("Vista previa de datos")
-    st.dataframe(df, use_container_width=True)
+    st.dataframe(style_estatus_df(df), use_container_width=True)

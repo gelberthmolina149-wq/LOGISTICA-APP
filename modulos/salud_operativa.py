@@ -4,6 +4,9 @@ import streamlit as st
 
 from config import RUTA_SEMAFORO
 from utils.procesador import cargar_json
+from utils.ui import COLOR_EXITO, COLOR_ALERTA, COLOR_PELIGRO, style_column_df
+
+MAPA_COLOR_ESTADO = {"🟢 Óptimo": COLOR_EXITO, "🟡 Riesgo": COLOR_ALERTA, "🔴 Crítico": COLOR_PELIGRO}
 
 DEFAULT_UMBRALES = {"verde": 70, "amarillo": 50}
 ESTADOS_TRANSITO = ["PENDIENTE_DESPACHO", "GUIA_GENERADA", "EN_BODEGA_TRANSP", "EN_REPARTO",
@@ -124,12 +127,13 @@ def render(df):
         resumen["% Efectividad"] = (resumen["entregados"] / resumen["total"] * 100).round(1)
         resumen["% Devolución"] = (resumen["devoluciones"] / resumen["total"] * 100).round(1)
         resumen["Estado"] = resumen["% Efectividad"].apply(lambda p: _clasificar(p, umbrales))
-        st.dataframe(resumen.sort_values("% Efectividad"), use_container_width=True)
+        resumen_ordenado = resumen.sort_values("% Efectividad")
+        st.dataframe(style_column_df(resumen_ordenado, "Estado", MAPA_COLOR_ESTADO), use_container_width=True)
 
         estado_filtro = st.radio("Filtrar por estado", ["Todos", "🔴 Crítico", "🟡 Riesgo", "🟢 Óptimo"], horizontal=True)
         if estado_filtro != "Todos":
             resumen_filtrado = resumen[resumen["Estado"] == estado_filtro]
-            st.dataframe(resumen_filtrado, use_container_width=True)
+            st.dataframe(style_column_df(resumen_filtrado, "Estado", MAPA_COLOR_ESTADO), use_container_width=True)
 
     st.markdown("---")
 

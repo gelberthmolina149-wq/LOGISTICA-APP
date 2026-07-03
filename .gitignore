@@ -1,7 +1,7 @@
 venv/
 __pycache__/
 *.pyc
-.streamlit/
+.streamlit/secrets.toml
 memoria/
 data/
 historial_reportes/

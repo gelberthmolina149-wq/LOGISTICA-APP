@@ -5,6 +5,7 @@ import streamlit as st
 
 from config import RUTA_NOTAS_PEDIDOS, UMBRAL_ESTANCAMIENTO_DEFAULT
 from utils.procesador import cargar_json, guardar_json
+from utils.ui import style_estatus_df
 
 COLUMNAS_TABLA = ["ID", "NUMERO_GUIA", "PRODUCTO", "ESTATUS_BASE", "TRANSPORTADORA", "CIUDAD_DESTINO", "DIAS_SIN_MOVIMIENTO"]
 
@@ -73,7 +74,7 @@ def render(df):
     ])
 
     with tabs[0]:
-        st.dataframe(cambiaron[_cols(cambiaron)], use_container_width=True)
+        st.dataframe(style_estatus_df(cambiaron[_cols(cambiaron)]), use_container_width=True)
         _descargar(cambiaron, "cambiaron_estado.csv", "dl_cambiaron")
 
     with tabs[1]:
@@ -102,12 +103,13 @@ def render(df):
             with st.expander("Ver conteo por producto"):
                 st.dataframe(vista.groupby("PRODUCTO").size().reset_index(name="ESTANCADOS").sort_values("ESTANCADOS", ascending=False), use_container_width=True)
 
-        st.dataframe(vista[_cols(vista)].sort_values("DIAS_SIN_MOVIMIENTO", ascending=False), use_container_width=True)
+        tabla_vista = vista[_cols(vista)].sort_values("DIAS_SIN_MOVIMIENTO", ascending=False)
+        st.dataframe(style_estatus_df(tabla_vista), use_container_width=True)
         _descargar(vista, "guias_estancadas.csv", "dl_sin_cambios")
         _bloque_notas(vista, notas)
 
     with tabs[2]:
-        st.dataframe(nuevos[_cols(nuevos)], use_container_width=True)
+        st.dataframe(style_estatus_df(nuevos[_cols(nuevos)]), use_container_width=True)
         _descargar(nuevos, "pedidos_nuevos.csv", "dl_nuevos")
 
     with tabs[3]:
