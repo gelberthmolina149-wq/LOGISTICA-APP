@@ -1,0 +1,102 @@
+[1mdiff --git a/app.py b/app.py[m
+[1mindex 3825d28..64b7b97 100644[m
+[1m--- a/app.py[m
+[1m+++ b/app.py[m
+[36m@@ -1,26 +1,89 @@[m
+ import streamlit as st[m
+[31m-from modulos import tablero, trazabilidad, salud_operativa [m
+[32m+[m[32mimport pandas as pd[m
+[32m+[m[32mfrom modulos import tablero, trazabilidad, salud_operativa[m
+ [m
+[31m-# Configuración base de la página[m
+ st.set_page_config(page_title="NeoLogis - BI Dropshipping", page_icon="📦", layout="wide")[m
+ [m
+[32m+[m[32mCOLUMN_MAP = {[m
+[32m+[m[32m    "ID": ["ID", "ID PEDIDO", "ID_PEDIDO", "ID DEL PEDIDO", "ID DE PEDIDO", "ORDER ID"],[m
+[32m+[m[32m    "ESTATUS": ["ESTATUS", "ESTADO", "STATUS", "STATE"],[m
+[32m+[m[32m}[m
+[32m+[m
+[32m+[m[32m@st.cache_data(show_spinner=False)[m
+[32m+[m[32mdef leer_archivo(uploaded_file):[m
+[32m+[m[32m    nombre = uploaded_file.name.lower()[m
+[32m+[m[32m    if nombre.endswith(".csv"):[m
+[32m+[m[32m        df = pd.read_csv(uploaded_file)[m
+[32m+[m[32m        return df, {"tipo": "csv", "hoja": None}[m
+[32m+[m[32m    xls = pd.ExcelFile(uploaded_file)[m
+[32m+[m[32m    hojas = xls.sheet_names[m
+[32m+[m[32m    for hoja in hojas:[m
+[32m+[m[32m        try:[m
+[32m+[m[32m            df = pd.read_excel(uploaded_file, sheet_name=hoja)[m
+[32m+[m[32m            if len(df.columns) > 0:[m
+[32m+[m[32m                return df, {"tipo": "excel", "hoja": hoja, "hojas": hojas}[m
+[32m+[m[32m        except Exception:[m
+[32m+[m[32m            continue[m
+[32m+[m[32m    df = pd.read_excel(uploaded_file, sheet_name=0)[m
+[32m+[m[32m    return df, {"tipo": "excel", "hoja": hojas[0] if hojas else None, "hojas": hojas}[m
+[32m+[m
+[32m+[m[32mdef normalizar_columnas(df):[m
+[32m+[m[32m    df = df.copy()[m
+[32m+[m[32m    df.columns = [str(c).strip().upper() for c in df.columns][m
+[32m+[m[32m    renombre = {}[m
+[32m+[m[32m    for canon, opciones in COLUMN_MAP.items():[m
+[32m+[m[32m        opciones_set = {o.upper() for o in opciones}[m
+[32m+[m[32m        for col in df.columns:[m
+[32m+[m[32m            if col in opciones_set:[m
+[32m+[m[32m                renombre[col] = canon[m
+[32m+[m[32m                break[m
+[32m+[m[32m    return df.rename(columns=renombre)[m
+[32m+[m
+[32m+[m[32mdef columnas_minimas_faltantes(df):[m
+[32m+[m[32m    cols = set(df.columns)[m
+[32m+[m[32m    return [c for c in COLUMN_MAP.keys() if c not in cols][m
+[32m+[m
+ def main():[m
+     st.sidebar.title("📦 NeoLogis")[m
+     st.sidebar.caption("Control Logístico y Financiero")[m
+[31m-    [m
+[31m-    # Menú de navegación actualizado[m
+[32m+[m
+[32m+[m[32m    uploaded = st.sidebar.file_uploader([m
+[32m+[m[32m        "Sube tu archivo Dropy (.xlsx, .xls, .csv)",[m
+[32m+[m[32m        type=["xlsx", "xls", "csv"][m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m[32m    if uploaded is not None:[m
+[32m+[m[32m        try:[m
+[32m+[m[32m            df, meta = leer_archivo(uploaded)[m
+[32m+[m[32m            df = normalizar_columnas(df)[m
+[32m+[m[32m            faltantes = columnas_minimas_faltantes(df)[m
+[32m+[m
+[32m+[m[32m            st.session_state["df_dropy"] = df[m
+[32m+[m[32m            st.session_state["archivo_meta"] = meta[m
+[32m+[m
+[32m+[m[32m            st.sidebar.success("Archivo cargado correctamente")[m
+[32m+[m[32m            st.sidebar.write(f"Filas: {len(df)}")[m
+[32m+[m[32m            st.sidebar.write(f"Columnas: {len(df.columns)}")[m
+[32m+[m[32m            if meta.get("hoja"):[m
+[32m+[m[32m                st.sidebar.write(f"Hoja usada: {meta.get('hoja')}")[m
+[32m+[m
+[32m+[m[32m            if faltantes:[m
+[32m+[m[32m                st.warning(f"Faltan columnas mínimas: {', '.join(faltantes)}")[m
+[32m+[m[32m            else:[m
+[32m+[m[32m                st.success("Estructura mínima validada")[m
+[32m+[m
+[32m+[m[32m        except Exception as e:[m
+[32m+[m[32m            st.error(f"Error al leer el archivo: {e}")[m
+[32m+[m
+     menu = st.sidebar.radio([m
+         "Navegación",[m
+         ["1. Tablero General", "2. Sin Cambios (Trazabilidad)", "3. Salud Operativa"][m
+     )[m
+[31m-    [m
+[31m-    # Enrutador[m
+[32m+[m
+     if menu == "1. Tablero General":[m
+         tablero.mostrar_tablero()[m
+[31m-        [m
+     elif menu == "2. Sin Cambios (Trazabilidad)":[m
+         trazabilidad.mostrar_modulo()[m
+[31m-        [m
+     elif menu == "3. Salud Operativa":[m
+         salud_operativa.mostrar_salud()[m
+ [m

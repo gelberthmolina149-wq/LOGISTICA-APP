@@ -1,0 +1,40 @@
+[
+  {
+    "id": 1,
+    "nombre": "Jabon A Base De Miel De Abejas",
+    "id_dropy": "1840556",
+    "estado": "📝 Por Hacer",
+    "fecha_desarrollo": "2026-05-27",
+    "pais": "🇨🇴 Colombia",
+    "config_pais": {
+      "moneda": "COP",
+      "simbolo": "$",
+      "flete_promedio": 18500,
+      "inefectividad_default": 20,
+      "comision_default": 0,
+      "admin_default": 0,
+      "tasa_cambio_a_cop": 1
+    },
+    "costo": 9000,
+    "precio_venta": 89900,
+    "flete_plataforma": 18500,
+    "inefectividad": 20,
+    "costo_admin": 100000,
+    "comision_logistica": 0,
+    "links_proveedores": [],
+    "url_dropy": "https://app.dropi.co/dashboard/product-details/1840556/jabon-a-base-de-miel-de-abejas",
+    "url_imagen": "https://app.dropi.co/dashboard/product-details/1840556/jabon-a-base-de-miel-de-abejas",
+    "info_producto": "Jabón Aclarante Elixir Natural – Limpieza, Nutrición y Luminosidad 🧼✨\n\n\n\nSumérgete en el cuidado natural con nuestro jabón aclarante artesanal, formulado con miel pura de abejas, polen y jalea real. Una combinación ancestral que limpia profundamente mientras nutre y revitaliza la piel, dejándola suave, luminosa y con un tono más uniforme.\n\n\n\n🌿 Ingredientes clave y beneficios:\n\n\n\n🍯 Miel de abejas: Hidrata, suaviza y ayuda a aclarar manchas y marcas.\n🌼 Polen: Rico en vitaminas y antioxidantes, estimula la regeneración celular.\n👑 Jalea Real: Nutre a profundidad y mejora la textura y elasticidad de la piel.\n\n\n\n\nIdeal para uso diario en rostro y cuerpo. Apto para todo tipo de piel, especialmente aquellas con manchas, resequedad o falta de brillo.\n\n\n\n🧴 El poder de la colmena en cada barra.\n\n🇨🇴 Producto artesanal colombiano | 100% natural | Sin químicos agresivos",
+    "angulos_venta": [
+      "JABON NATURAL "
+    ],
+    "copys": [],
+    "tareas": [
+      "Landing creada",
+      "Creativos para testeo",
+      "Pixel configurado",
+      "Copy aprobado"
+    ],
+    "fecha_actualizacion": "2026-05-27 18:53"
+  }
+]
