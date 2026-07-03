@@ -19,159 +19,105 @@
 
 ## Descripción del Proyecto
 
-**NeoLogis** es una aplicación de Business Intelligence (BI) desarrollada con **Streamlit** para la gestión y control logístico de un negocio de dropshipping. El sistema permite:
+**NeoLogis** es una aplicación de Business Intelligence (BI) desarrollada con **Streamlit** para la gestión y control logístico de un negocio de dropshipping, inspirada en la estructura de módulos de **Logiskei**. El sistema permite:
 
-- Monitorear el estado de todos los pedidos en tiempo real.
-- Detectar automáticamente guías estancadas (sin movimiento entre días consecutivos).
-- Visualizar KPIs financieros y operativos (utilidad bruta, entregas, devoluciones, fletes).
-- Analizar la efectividad por transportadora, departamento y ciudad.
-- Validar cobertura logística por municipio antes de realizar envíos.
+- Monitorear el estado de todos los pedidos en tiempo real, con KPIs financieros y operativos.
+- Detectar automáticamente guías estancadas, acumulando días sin cambio de estado contra el histórico persistido (no depende de la fecha de "último movimiento" del reporte, que Dropy no siempre actualiza).
+- Registrar notas por pedido y por cliente, vinculadas al ID/teléfono.
+- Gestionar productos (laboratorio), costeo, gasto publicitario diario y evolución mensual del negocio.
+- Analizar efectividad por transportadora, departamento, ciudad y producto, con recomendaciones automáticas.
+- Validar cobertura logística, zonas excluidas e IDs excluidos del cálculo de cancelados.
+- Coordinar tareas y miembros del equipo.
 
-El proyecto usa una **arquitectura de memoria persistente**: una vez que se sube la base de datos inicial (`Cerebro_Maestro.xlsx`), el sistema la guarda internamente en la carpeta `memoria/` y la va actualizando automáticamente con cada reporte diario.
+El proyecto usa una **arquitectura de memoria persistente basada en archivos locales**: `config.py` centraliza todas las rutas (`memoria/`, `data/`, `historial_reportes/`, `output/`, JSONs en la raíz). Es una app de un solo usuario — todavía no tiene login, multiusuario en la nube ni cobro de suscripción como Logiskei; ver [Roadmap](#roadmap-sugerido).
 
 ---
 
 ## Estado Actual del Proyecto
 
-| Módulo | Estado | Funcionalidad |
-|--------|--------|---------------|
-| 📊 Tablero General | ✅ Completado | KPIs financieros y métricas de operación |
-| 🕵️ Trazabilidad | ✅ Completado | Detección inteligente de guías estancadas |
-| 🚚 Salud Operativa | ✅ Completado | Análisis geográfico y de transportadoras |
-| 🔍 Motor de Cobertura | 🔄 En Proceso | Validación en tiempo real por municipio |
-
-### Funcionalidades Completadas
-
-- **Tablero General**: Carga de base maestra, cálculo de KPIs (total pedidos, entregados, en tránsito, devoluciones, cancelados), cálculo de utilidad bruta (recaudo - costo producto - fletes entregas - fletes devoluciones), vista previa de datos.
-- **Trazabilidad "Sin Cambios"**: Cruce entre la base maestra y el reporte diario, detección de guías que permanecen en tránsito de un día a otro, auto-actualización del archivo maestro, descarga de backup.
-- **Salud Operativa**: Análisis de efectividad por transportadora, departamento o ciudad, tabla con % de efectividad y % de devolución, gráfico de barras.
-- **Motor de Cobertura**: Verificación básica de cobertura por municipio y transportadora (requiere archivo CSV de cobertura maestra).
+| Módulo | Estado |
+|--------|--------|
+| 📊 Tablero Financiero | ✅ Completado |
+| 📁 Historial de Cargas | ✅ Completado |
+| 🕵️ Trazabilidad (Sin Cambios) | ✅ Completado |
+| 👥 Histórico por Cliente | ✅ Completado |
+| 🧪 Laboratorio de Productos | ✅ Completado |
+| 🧮 Calculadora | ✅ Completado |
+| 📢 Diario de Pauta | ✅ Completado |
+| 📈 Crecimiento | ✅ Completado |
+| 🔍 Efectividad Transportadoras | ✅ Completado |
+| 🏥 Salud Operativa | ✅ Completado |
+| 🚦 Mi Semáforo | ✅ Completado |
+| 🌍 Cobertura de Transportadoras | ✅ Completado |
+| 🛑 Zonas Excluidas | ✅ Completado |
+| 🚫 IDs Excluidos | ✅ Completado |
+| ✅ Tareas del Equipo | ✅ Completado |
+| 💼 Mi Equipo | ✅ Completado (sin aplicación real de permisos, ver Roadmap) |
 
 ---
 
 ## Arquitectura del Sistema
 
 ```
-┌─────────────────────────────────────────────────┐
-│                  app.py                          │
-│         (Enrutador Principal / UI)               │
-├─────────────────────────────────────────────────┤
-│                                                   │
-│  ┌──────────┐  ┌──────────┐  ┌──────────────┐   │
-│  │ tablero   │  │trazabili-│  │salud_operati-│   │
-│  │  .py     │  │dad.py    │  │   va.py      │   │
-│  └────┬─────┘  └────┬─────┘  └──────┬───────┘   │
-│       │              │               │            │
-│       └──────────────┼───────────────┘            │
-│                      │                            │
-│              ┌───────┴───────┐                    │
-│              │  utils/       │                    │
-│              │procesador.py  │                    │
-│              └───────┬───────┘                    │
-│                      │                            │
-│         ┌────────────┼────────────┐               │
-│         │            │            │               │
-│    memoria/     memoria/     memoria/             │
-│Cerebro_Maes- Cobertura_   (futuros               │
-│tro.xlsx     Maestra.csv    archivos)              │
-│                                                   │
-└─────────────────────────────────────────────────┘
+app.py (enrutador + sidebar + carga de reportes)
+  │
+  ├── procesador.py           → homologa columnas, normaliza ESTATUS_BASE,
+  │                              consolida por ID y calcula DIAS_SIN_MOVIMIENTO
+  │                              acumulado contra data/base_maestra.csv
+  │
+  ├── utils/procesador.py     → validar_columnas() + helpers de JSON
+  │                              (cargar_json/guardar_json/asegurar_carpetas)
+  │
+  ├── config.py                → única fuente de rutas (memoria/, data/,
+  │                              historial_reportes/, output/, JSONs raíz)
+  │
+  └── modulos/                 → 16 módulos, cada uno con render(df) o
+                                  render() si no depende del reporte cargado
 ```
 
 ### Flujo de Datos
 
 ```
-1. INICIALIZACIÓN
-   Usuario sube Base Maestra (Excel)
-   → Se guarda en memoria/Cerebro_Maestro.xlsx
+1. CARGA
+   Usuario sube Reporte de HOY (y opcionalmente el de AYER)
+   → procesador.cargar_y_limpiar_datos() homologa columnas y normaliza estatus
+   → Se persiste en data/base_maestra.csv
 
-2. OPERACIÓN DIARIA
-   Usuario sube Reporte Diario (Dropy de Hoy)
-   → Se cruza con la Base Maestra
-   → Se detectan guías estancadas
-   → Se actualiza automáticamente la Base Maestra
-   → Se genera alerta de guías estancadas
+2. SEGUIMIENTO DIARIO
+   Si se sube AYER (o ya existe base_maestra.csv previa):
+   → procesar_seguimiento_diario() cruza por ID
+   → Acumula DIAS_SIN_MOVIMIENTO si el ESTATUS_BASE no cambió
+   → Conserva ESTATUS_BASE_ANTERIOR para que Trazabilidad clasifique
+     cambios / sin cambios / entradas-salidas de novedad u oficina / nuevos
 
 3. ANÁLISIS
-   Tablero KPIs → Lee Cerebro_Maestro.xlsx
-   Salud Operativa → Agrupa por transp./depto/ciudad
-   Cobertura → Valida municipio vs transportadora
+   Los 16 módulos leen el DataFrame ya procesado y sus propios JSON en data/
 ```
 
 ---
 
 ## Módulos
 
-### 📄 app.py — Enrutador Principal
+Todos viven en `modulos/`, exponen `render(df)` (si usan el reporte cargado) o `render()` (si son independientes: Laboratorio, Calculadora, Diario de Pauta, Tareas, Equipo).
 
-- Configuración de la página Streamlit.
-- Menú de navegación lateral.
-- Enruta a los 3 módulos principales.
-
-### 📊 modulos/tablero.py — Tablero General
-
-**Responsabilidad**: Vista ejecutiva con KPIs financieros y operativos.
-
-**Funcionalidades**:
-- Carga inteligente de la base maestra (una sola vez).
-- Normalización automática de `ESTATUS_BASE`.
-- Cálculo de: total pedidos, entregados, en tránsito, devoluciones, cancelados.
-- Cálculo de utilidad bruta: `recaudo - costo proveedor - fletes entregas - fletes devoluciones`.
-- Vista previa de las columnas clave del DataFrame.
-- Opción de reinicio de memoria (borrar base de datos).
-
-**Archivos**: Lee `memoria/Cerebro_Maestro.xlsx` (hoja `Histórico_Órdenes`).
-
-### 🕵️ modulos/trazabilidad.py — Algoritmo "Sin Cambios"
-
-**Responsabilidad**: Detectar guías estancadas y actualizar la base automáticamente.
-
-**Funcionalidades**:
-- Carga del reporte diario (CSV o Excel).
-- Cruza reporte diario con base maestra por `ID`.
-- Detecta guías que siguen en "EN TRÁNSITO" respecto al día anterior.
-- Fusiona cambios y actualiza la base maestra automáticamente.
-- Muestra tabla de guías estancadas.
-- Botón de descarga de backup.
-
-**Algoritmo clave**:
-```python
-# Filtrar hoy: solo en tránsito
-hoy_transito = df_hoy[df_hoy['ESTATUS_BASE'] == 'EN TRANSITO']
-# Cruce con ayer
-cruce = pd.merge(hoy_transito, df_maestro[['ID', 'ESTATUS']], on='ID', suffixes=('_HOY', '_AYER'))
-# Estancados = siguen en tránsito
-estancados = cruce[cruce['ESTATUS_AYER'].str.contains('TRANSITO')]
-```
-
-### 🚚 modulos/salud_operativa.py — Salud Operativa
-
-**Responsabilidad**: Analizar efectividad de transportadoras por zona geográfica.
-
-**Funcionalidades**:
-- Selector de nivel de análisis: Transportadora / Departamento / Ciudad.
-- Tabla con: Total pedidos, Entregados, % Efectividad, % Devolución.
-- Gráfico de barras de efectividad.
-- Validador de cobertura por ciudad y transportadora.
-
-### 🔍 modulos/motor_cobertura.py — Motor de Cobertura
-
-**Responsabilidad**: Validar si una transportadora tiene cobertura en un municipio.
-
-**Funcionalidades**:
-- Carga archivo de cobertura (CSV con columnas MUNICIPIO, TRANSPORTADORA).
-- Verificación por búsqueda case-insensitive.
-- Retorna ✅ COBERTURA o ❌ SIN COBERTURA.
-
-**Nota**: Requiere archivo `memoria/Cobertura_Maestra.csv` previamente cargado.
-
-### 🧰 utils/procesador.py — Utilidades de Procesamiento
-
-**Responsabilidad**: Funciones reutilizables de carga y limpieza de datos.
-
-**Funcionalidades**:
-- `cargar_y_limpiar_datos(archivo)`: Lee CSV o Excel y normaliza `ESTATUS_BASE`.
-- `procesar_cobertura(ruta_archivo)`: Transforma archivo de cobertura de formato ancho a largo.
+| Archivo | Módulo | Qué hace |
+|---|---|---|
+| `tablero.py` | 📊 Tablero Financiero | KPIs por producto, guías, unidades, estados descargables, estancados, finanzas proyectadas por escenario de entrega, finanzas reales con gastos adicionales, rentabilidad por producto, comparativo de transportadoras |
+| `historial.py` | 📁 Historial de Cargas | Guarda snapshots del reporte en `historial_reportes/`, compara dos reportes guardados (KPIs con delta) |
+| `trazabilidad.py` | 🕵️ Trazabilidad (Sin Cambios) | Pestañas: cambiaron, sin cambios (con filtros de urgencia/estado/recaudo), nuevos, entradas/salidas de novedad y oficina; notas por pedido |
+| `historial_cliente.py` | 👥 Histórico por Cliente | Búsqueda por teléfono, comportamiento de recompra, direcciones usadas, bitácora |
+| `laboratorio.py` | 🧪 Laboratorio de Productos | Kanban por estado, costeo integrado, checklist, ángulos de venta, copys, links de investigación, vínculo con tareas |
+| `calculadora.py` | 🧮 Calculadora | Costeo rápido standalone, con opción de crear el producto en el Laboratorio |
+| `diario_pauta.py` | 📢 Diario de Pauta | Gasto publicitario diario por cuenta/producto, CPA, utilidad proyectada, reporte acumulado |
+| `crecimiento.py` | 📈 Crecimiento | Cierres mensuales y gráfico de evolución (facturación, utilidad, gasto en pauta) |
+| `efectividad_transportadoras.py` | 🔍 Efectividad Transportadoras | Buscador rápido de efectividad por ciudad/departamento |
+| `salud_operativa.py` | 🏥 Salud Operativa | Filtros cruzados producto × transportadora × depto × ciudad, semáforo crítico/riesgo/óptimo, recomendaciones automáticas |
+| `semaforo.py` | 🚦 Mi Semáforo | Transportadora recomendada por zona (manual, con sugerencia automática) |
+| `motor_cobertura.py` | 🌍 Cobertura de Transportadoras | Verificación de cobertura por municipio/transportadora |
+| `zonas_excluidas.py` | 🛑 Zonas Excluidas | Ciudades a las que no se envía |
+| `ids_excluidos.py` | 🚫 IDs Excluidos | Excluir IDs puntuales del cálculo de cancelados (individual o carga masiva) |
+| `tareas.py` | ✅ Tareas del Equipo | Tareas con responsable, fecha de entrega y vínculo opcional a un producto |
+| `equipo.py` | 💼 Mi Equipo | Roster del equipo con módulos sensibles marcados como visibles (sin aplicación real de permisos aún, no hay login) |
 
 ---
 
@@ -217,123 +163,117 @@ La aplicación se abrirá en `http://localhost:8501`.
 
 ## Guía de Uso
 
-### Primera Vez (Inicialización)
+### Primera Vez / Uso Diario
 
 1. **Abrir la app**: `streamlit run app.py`
-2. **Ir a "1. Tablero General"**: Aparecerá un botón para subir la base de datos inicial.
-3. **Subir el archivo Excel**: Cargar tu `Base_Maestro.xlsx` con la hoja `Histórico_Órdenes`.
-4. ✅ El sistema guardará el archivo y mostrará los KPIs automáticamente.
+2. **Subir el Reporte de HOY** (Excel o CSV de Dropy) en la barra lateral. Con solo eso ya puedes ver el Tablero.
+3. **Subir también el Reporte de AYER** para activar la Trazabilidad "Sin Cambios" — si no lo subes, el sistema compara automáticamente contra `data/base_maestra.csv` (el histórico ya persistido).
+4. 🔍 Revisa la pestaña **Sin Cambios** de Trazabilidad y deja notas en los pedidos que necesiten seguimiento.
+5. 💾 La base maestra se actualiza automáticamente en cada carga.
 
-### Uso Diario
-
-1. **Abrir la app**.
-2. **Ir a "2. Sin Cambios (Trazabilidad)"**.
-3. **Subir el reporte diario** (el "Dropy de Hoy" en Excel o CSV).
-4. 🔍 El sistema cruzará los datos y detectará guías estancadas.
-5. ⚠️ Revisar las guías estancadas en la tabla de alertas.
-6. 💾 La base maestra se actualiza automáticamente (no necesitas hacer nada más).
-
-### Análisis de Salud Operativa
-
-1. **Ir a "3. Salud Operativa"**.
-2. **Seleccionar nivel de análisis**: Transportadora, Departamento o Ciudad.
-3. 📊 Ver tabla de efectividad y gráfico de barras.
-4. **Opcional**: Usar el validador de cobertura para verificar si una transportadora opera en una ciudad específica.
+Los módulos **Laboratorio de Productos, Calculadora, Diario de Pauta, Tareas del Equipo y Mi Equipo** no requieren un reporte cargado — son independientes.
 
 ### Resetear la Base de Datos
 
-Si necesitas empezar desde cero:
-- En **Tablero General** → despandir **⚙️ Configuración del Sistema** → click en **🗑️ Reiniciar Base de Datos**.
-- En **Trazabilidad** → click en **🗑️ Resetear Memoria**.
+En **Tablero Financiero** → expandir **⚙️ Configuración del Sistema** → **🗑️ Reiniciar Base de Datos**.
 
 ---
 
 ## Estructura de Datos
 
-### Archivo: Cerebro_Maestro.xlsx (Hoja: Histórico_Órdenes)
+### `data/base_maestra.csv` (auto-generado, una fila por `ID` de pedido)
 
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| ID | Numérico | Identificador único de la orden |
-| NÚMERO GUIA | Texto | Número de guía de la transportadora |
-| ESTATUS | Texto | Estado original (descripción larga) |
-| ESTATUS_BASE | Texto | Estado normalizado: `ENTREGADO`, `DEVOLUCION`, `CANCELADO`, `EN TRANSITO` |
-| TRANSPORTADORA | Texto | Nombre de la transportadora |
-| TOTAL DE LA ORDEN | Numérico | Valor total pagado por el cliente |
-| PRECIO PROVEEDOR X CANTIDAD | Numérico | Costo del producto |
-| PRECIO FLETE | Numérico | Costo de flete (entregas) |
-| COSTO DEVOLUCION FLETE | Numérico | Costo de flete en devoluciones |
-| DEPARTAMENTO DESTINO | Texto | Departamento de destino |
-| CIUDAD DESTINO | Texto | Ciudad de destino |
+| Columna | Descripción |
+|---------|-------------|
+| ID | Identificador único del pedido |
+| NUMERO_GUIA | Número de guía de la transportadora |
+| ESTATUS_BASE | Estado normalizado (ver mapeo en `procesador.py`: `ENTREGADO`, `DEVOLUCION`, `CANCELADO`, `RECHAZADO`, `NOVEDAD`, `EN_REPARTO`, `EN_BODEGA_TRANSP`, `RECLAMAR_OFICINA`, `PENDIENTE_DESPACHO`, `GUIA_GENERADA`, `PENDIENTE_CONFIRMACION`, `OTROS_TRANSITO`) |
+| TRANSPORTADORA, CIUDAD_DESTINO, DEPARTAMENTO_DESTINO | Ubicación y transportadora |
+| PRODUCTO, CANTIDAD | Producto vendido y cantidad |
+| TOTAL_ORDEN, COSTO_PROVEEDOR, PRECIO_FLETE, COSTO_DEVOLUCION_FLETE | Valores financieros |
+| TELEFONO, CLIENTE, DIRECCION | Datos del cliente (si el reporte los trae) |
+| DIAS_SIN_MOVIMIENTO | Días consecutivos con el mismo ESTATUS_BASE |
 
-### Archivo: Cobertura_Maestra.csv
+### `memoria/Cobertura_Maestra.csv` (manual, vía módulo Cobertura de Transportadoras)
 
-| Columna | Tipo | Descripción |
-|---------|------|-------------|
-| MUNICIPIO | Texto | Nombre del municipio (mayúsculas) |
-| TRANSPORTADORA | Texto | Nombre de la transportadora |
+| Columna | Descripción |
+|---------|-------------|
+| MUNICIPIO | Nombre del municipio |
+| TRANSPORTADORA | Nombre de la transportadora |
+
+### JSON en `data/` y raíz (uno por módulo, ver `config.py` para las rutas exactas)
+
+`productos_db.json`, `notas_pedidos.json`, `notas_clientes.json`, `tareas.json`, `semaforo.json`, `equipo.json`, `zonas_excluidas.json`, `ids_excluidos.json`, `diario_pauta.json`, `crecimiento.json`, `gastos_adicionales.json`, `cancelados_manual.json`, `gasto_pauta_producto.json`.
 
 ---
 
 ## Estructura del Proyecto
 
 ```
-logistica-app/
-├── app.py                        # Archivo principal (enrutador)
-├── requirements.txt              # Dependencias del proyecto
-├── README.md                     # Este archivo
+LOGISTICA-APP/
+├── app.py                        # Enrutador principal (sidebar, carga, filtros, router)
+├── config.py                     # Única fuente de rutas y parámetros del sistema
+├── procesador.py                 # Homologación de columnas, normalización, consolidación
+├── requirements.txt
+├── README.md
 ├── .gitignore
+├── productos_db.json             # Semilla de ejemplo del Laboratorio de Productos
+├── notas_pedidos.json            # Semilla de ejemplo de notas por pedido
 │
-├── memoria/
-│   ├── Cerebro_Maestro.xlsx      # Base de datos persistente (auto-generada)
-│   └── Cobertura_Maestra.csv     # Mapa de cobertura (manual)
-│
-├── modulos/
+├── modulos/                      # 16 módulos de la interfaz (ver tabla arriba)
 │   ├── __init__.py
-│   ├── tablero.py                # Módulo: Tablero General (KPIs)
-│   ├── trazabilidad.py           # Módulo: Detección de guías estancadas
-│   ├── salud_operativa.py        # Módulo: Análisis de efectividad
-│   ├── motor_cobertura.py        # Módulo: Validación de cobertura
-│   └── preparador_cobertura.py   # Utilidad para procesar archivos de cobertura
+│   ├── tablero.py
+│   ├── historial.py
+│   ├── trazabilidad.py
+│   ├── historial_cliente.py
+│   ├── laboratorio.py
+│   ├── calculadora.py
+│   ├── diario_pauta.py
+│   ├── crecimiento.py
+│   ├── efectividad_transportadoras.py
+│   ├── salud_operativa.py
+│   ├── semaforo.py
+│   ├── motor_cobertura.py
+│   ├── zonas_excluidas.py
+│   ├── ids_excluidos.py
+│   ├── tareas.py
+│   └── equipo.py
 │
 ├── utils/
 │   ├── __init__.py
-│   └── procesador.py             # Funciones de carga y limpieza de datos
+│   └── procesador.py             # validar_columnas() + helpers de JSON
 │
-└── venv/                         # Entorno virtual Python
+├── memoria/                      # Generado en runtime (gitignored)
+├── data/                         # Generado en runtime (gitignored)
+├── historial_reportes/           # Generado en runtime (gitignored)
+└── output/                       # Generado en runtime (gitignored)
 ```
 
 ---
 
 ## Roadmap Sugerido
 
+Comparado con Logiskei (la app de referencia), esta implementación es de **un solo usuario, con persistencia local en archivos** — sin backend, base de datos en la nube, ni cobro. Lo pendiente para acercarse más:
+
 ### Prioridad Alta
-- [ ] **Refactorizar normalización de ESTATUS_BASE**: Centralizar la lógica en `utils/procesador.py` para evitar duplicación en `tablero.py`, `salud_operativa.py` y `procesador.py`.
-- [ ] **Centralizar rutas**: Crear un archivo `config.py` con las rutas de `memoria/` y nombres de archivos.
-- [ ] **Validación de columnas**: Antes de procesar reportes, validar que las columnas requeridas existan en el archivo subido.
+- [ ] **Autenticación**: login básico (usuario/contraseña) como primer paso hacia el multiusuario.
+- [ ] **Base de datos real**: migrar de CSV/JSON locales a SQLite o Postgres para no perder datos entre despliegues y soportar más volumen.
+- [ ] **Aplicar permisos de Mi Equipo**: hoy el módulo solo registra preferencias; falta que el login las haga cumplir.
 
 ### Prioridad Media
-- [ ] **Interfaz de carga de cobertura**: Agregar un file uploader en el módulo de `salud_operativa.py` para cargar el archivo de cobertura desde la app (actualmente requiere archivo pre-cargado).
-- [ ] **Gráficos en Tablero**: Agregar gráficos de torta por estado, evolución temporal de entregas, etc.
-- [ ] **Historial de actualizaciones**: Registrar un log de cuándo se actualizó la base maestra y cuántos registros cambiaron.
+- [ ] **Multi-país**: parametrizar moneda/símbolo/flete promedio por país (la base ya existe en `productos_db.json` → `config_pais`).
+- [ ] **Etiqueta "repetido"**: detectar automáticamente pedidos etiquetados en Dropy para excluirlos sin acción manual.
+- [ ] **Exportación de reportes**: permitir exportar tablas de Salud Operativa y Crecimiento a Excel.
 
 ### Prioridad Baja
-- [ ] **Tests unitarios**: Agregar tests para las funciones de `procesador.py`, `motor_cobertura.py` y la lógica de estancamiento.
-- [ ] **Migración a SQLite**: Para manejar volúmenes grandes de datos de forma más eficiente.
-- [ ] **Exportación de reportes**: Permitir exportar las tablas de efectividad y estancados a Excel.
-- [ ] **Multi-usuario**: Separar memoria por usuario o sede.
+- [ ] **Tests automatizados** para `procesador.py` y la lógica de estancamiento.
+- [ ] **Guardado en la nube**: sincronizar `data/`, `memoria/` e `historial_reportes/` a un storage remoto.
+- [ ] **Cobro/suscripción**: si se despliega para más de un negocio.
 
 ---
 
 ## Notas de Desarrollo
 
-- El proyecto usa **Streamlit** como framework de UI.
-- Los datos se procesan con **Pandas**.
-- Los archivos Excel se manejan con **openpyxl**.
-- **Plotly** está instalado listo para gráficos interactivos avanzados.
-- El código está comentado en español para facilitar el mantenimiento.
-- Convención de status normalizados: `ENTREGADO`, `DEVOLUCION`, `CANCELADO`, `EN TRANSITO`.
-
----
-
-*Documento generado el 23 de mayo de 2026 — Proyecto NeoLogis v1.0*
+- El proyecto usa **Streamlit** como framework de UI, **Pandas** para el procesamiento y **Plotly** para gráficos.
+- Todas las rutas de archivos viven en `config.py` — al agregar un módulo nuevo, la ruta de su(s) archivo(s) de datos debe declararse ahí.
+- Convención de nombres: cada módulo en `modulos/` expone `render(df)` si consume el reporte cargado, o `render()` si es independiente (ver lista de `MODULOS_SIN_REPORTE` en `app.py`).

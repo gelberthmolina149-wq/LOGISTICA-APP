@@ -6,9 +6,14 @@ import sys
 # Agregar raíz del proyecto al path para imports
 sys.path.insert(0, os.path.dirname(__file__))
 
+from config import RUTA_BASE_MAESTRA
 from procesador import cargar_y_limpiar_datos, procesar_seguimiento_diario
 from utils.procesador import validar_columnas
-from modulos import tablero, salud_operativa, historial, tareas, equipo, laboratorio, historial_cliente, semaforo, zonas_excluidas, motor_cobertura, trazabilidad
+from modulos import (
+    tablero, salud_operativa, historial, tareas, equipo, laboratorio,
+    historial_cliente, semaforo, zonas_excluidas, motor_cobertura, trazabilidad,
+    calculadora, diario_pauta, crecimiento, efectividad_transportadoras, ids_excluidos,
+)
 
 st.set_page_config(page_title="NeoLogis - BI Logística", page_icon="📦", layout="wide")
 
@@ -49,16 +54,21 @@ st.sidebar.markdown("---")
 
 modulos = {
     "📊 Tablero Financiero": "tablero",
+    "📁 Historial de Cargas": "historial",
     "🕵️ Trazabilidad (Sin Cambios)": "trazabilidad",
+    "👥 Histórico por Cliente": "historial_cliente",
+    "🧪 Laboratorio de Productos": "laboratorio",
+    "🧮 Calculadora": "calculadora",
+    "📢 Diario de Pauta": "diario_pauta",
+    "📈 Crecimiento": "crecimiento",
+    "🔍 Efectividad Transportadoras": "efectividad_transportadoras",
     "🏥 Salud Operativa": "salud_operativa",
-    "🚦 Semáforo por Zona": "semaforo",
+    "🚦 Mi Semáforo": "semaforo",
     "🌍 Cobertura de Transportadoras": "motor_cobertura",
     "🛑 Zonas Excluidas": "zonas_excluidas",
-    "👥 Historial por Cliente": "historial_cliente",
-    "📁 Historial de Cargas": "historial",
-    "🧪 Laboratorio de Productos": "laboratorio",
+    "🚫 IDs Excluidos": "ids_excluidos",
     "✅ Tareas del Equipo": "tareas",
-    "💼 Gestión de Equipo": "equipo"
+    "💼 Mi Equipo": "equipo",
 }
 
 modulo_sel = st.sidebar.radio("Módulos del Sistema", list(modulos.keys()))
@@ -72,7 +82,7 @@ archivo_hoy = st.sidebar.file_uploader("1. Reporte de HOY", type=["xlsx", "csv"]
 archivo_ayer = st.sidebar.file_uploader("2. Reporte de AYER (Seguimiento)", type=["xlsx", "csv"], key="file_ayer")
 
 df = None
-ruta_maestra = "data/base_maestra.csv"
+ruta_maestra = RUTA_BASE_MAESTRA
 
 # Lógica inteligente de Ingesta
 if archivo_hoy is not None and archivo_ayer is not None:
@@ -97,19 +107,23 @@ else:
         except:
             pass
 
-if df is None or df.empty:
-    st.info("👈 Sube los reportes analíticos de Dropy (Hoy y Ayer) en la barra lateral para inicializar los motores de NeoLogis.")
-    st.stop()
+# Módulos que no dependen de un reporte de Dropy cargado
+MODULOS_SIN_REPORTE = {"laboratorio", "calculadora", "diario_pauta", "tareas", "equipo"}
 
-# Validación visual de integridad de columnas
-faltantes = validar_columnas(df)
-if faltantes and archivo_hoy is not None:
-    with st.expander(f"⚠️ {len(faltantes)} Columnas recomendadas omitidas en el origen"):
-        for msg in faltantes:
-            st.write(f"- {msg}")
+if modulo_key not in MODULOS_SIN_REPORTE:
+    if df is None or df.empty:
+        st.info("👈 Sube los reportes analíticos de Dropy (Hoy y Ayer) en la barra lateral para inicializar los motores de NeoLogis.")
+        st.stop()
 
-# Inyección de los filtros globales dinámicos
-df = _aplicar_filtros_sidebar(df)
+    # Validación visual de integridad de columnas
+    faltantes = validar_columnas(df)
+    if faltantes and archivo_hoy is not None:
+        with st.expander(f"⚠️ {len(faltantes)} Columnas recomendadas omitidas en el origen"):
+            for msg in faltantes:
+                st.write(f"- {msg}")
+
+    # Inyección de los filtros globales dinámicos
+    df = _aplicar_filtros_sidebar(df)
 
 # ============================================================
 # ROUTER DE ENRUTAMIENTO UNIFICADO
@@ -118,7 +132,7 @@ if modulo_key == "tablero":
     tablero.render(df)
 
 elif modulo_key == "trazabilidad":
-    trazabilidad.render(df)  # Llama de forma nativa a tu nuevo módulo interactivo
+    trazabilidad.render(df)
 
 elif modulo_key == "salud_operativa":
     salud_operativa.render(df)
@@ -132,14 +146,29 @@ elif modulo_key == "motor_cobertura":
 elif modulo_key == "zonas_excluidas":
     zonas_excluidas.render(df)
 
+elif modulo_key == "ids_excluidos":
+    ids_excluidos.render(df)
+
 elif modulo_key == "historial_cliente":
     historial_cliente.render(df)
 
 elif modulo_key == "historial":
     historial.render(df)
 
+elif modulo_key == "crecimiento":
+    crecimiento.render(df)
+
+elif modulo_key == "efectividad_transportadoras":
+    efectividad_transportadoras.render(df)
+
 elif modulo_key == "laboratorio":
     laboratorio.render()
+
+elif modulo_key == "calculadora":
+    calculadora.render()
+
+elif modulo_key == "diario_pauta":
+    diario_pauta.render()
 
 elif modulo_key == "tareas":
     tareas.render()

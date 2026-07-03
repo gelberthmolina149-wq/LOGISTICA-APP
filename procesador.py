@@ -1,6 +1,8 @@
 import pandas as pd
 import os
 
+from config import RUTA_BASE_MAESTRA
+
 COLUMNAS_MAPEO = {
     "ID": ["ID", "ID PEDIDO", "ORDER ID"],
     "NUMERO_GUIA": ["NÚMERO GUIA", "NUMERO_GUIA", "NUMERO GUIA", "GUIA"],
@@ -24,7 +26,10 @@ COLUMNAS_MAPEO = {
         "FECHA ULTIMO MOVIMIENTO",
         "FECHA_ULTIMO_MOVIMIENTO"
     ],
-    "FECHA_GUIA_GENERADA": ["FECHA GUIA GENERADA", "FECHA_GUIA_GENERADA"]
+    "FECHA_GUIA_GENERADA": ["FECHA GUIA GENERADA", "FECHA_GUIA_GENERADA"],
+    "TELEFONO": ["TELÉFONO", "TELEFONO", "CELULAR", "PHONE"],
+    "CLIENTE": ["CLIENTE", "NOMBRE CLIENTE", "NOMBRE_CLIENTE"],
+    "DIRECCION": ["DIRECCION", "DIRECCIÓN", "DIRECCION DESTINO"]
 }
 
 def homologar_columnas(df):
@@ -78,7 +83,7 @@ def calcular_dias_sin_movimiento(df):
         df_new["DIAS_SIN_MOVIMIENTO"] = 0
     return df_new
 
-def guardar_en_memoria(df_nuevo, ruta_memoria="data/base_maestra.csv"):
+def guardar_en_memoria(df_nuevo, ruta_memoria=RUTA_BASE_MAESTRA):
     os.makedirs(os.path.dirname(ruta_memoria), exist_ok=True)
     
     if os.path.exists(ruta_memoria):
@@ -115,21 +120,32 @@ def cargar_y_limpiar_datos(archivo):
         
         df['ID'] = df['ID'].astype(str).str.strip()
         
-        # 3. Consolidación atómica por ID orden (Evita duplicados por items múltiples)
-        df_consolidado = df.groupby('ID').agg({
+        # 3. Consolidación atómica por ID orden (Evita duplicados por items múltiples).
+        # Solo agregamos las columnas que realmente vienen en el archivo, para no
+        # reventar con KeyError cuando el origen no trae todas las columnas opcionales.
+        posibles_columnas = {
             'NUMERO_GUIA': 'first',
             'ESTATUS_BASE': 'first',
             'TRANSPORTADORA': 'first',
             'CIUDAD_DESTINO': 'first',
-            'DEPARTAMENTO_DESTINO': 'first' if 'DEPARTAMENTO_DESTINO' in df.columns else 'first',
-            'TIPO_ENVIO': 'first' if 'TIPO_ENVIO' in df.columns else 'first',
-            'FECHA_ULTIMO_MOVIMIENTO': 'first' if 'FECHA_ULTIMO_MOVIMIENTO' in df.columns else 'first',
+            'DEPARTAMENTO_DESTINO': 'first',
+            'TIPO_ENVIO': 'first',
+            'FECHA_ULTIMO_MOVIMIENTO': 'first',
+            'FECHA_GUIA_GENERADA': 'first',
+            'PRODUCTO': 'first',
+            'NOVEDAD': 'first',
+            'TELEFONO': 'first',
+            'CLIENTE': 'first',
+            'DIRECCION': 'first',
             'TOTAL_ORDEN': 'first',
             'PRECIO_FLETE': 'first',
             'COSTO_DEVOLUCION_FLETE': 'first',
-            'PRECIO_PROVEEDOR_X_CANTIDAD': 'sum', # Sumamos el costo total del producto
-            'DIAS_SIN_MOVIMIENTO': 'first'
-        }).reset_index()
+            'PRECIO_PROVEEDOR_X_CANTIDAD': 'sum',  # Sumamos el costo total del producto
+            'CANTIDAD': 'sum',
+            'DIAS_SIN_MOVIMIENTO': 'first',
+        }
+        agg_dict = {col: fn for col, fn in posibles_columnas.items() if col in df.columns}
+        df_consolidado = df.groupby('ID').agg(agg_dict).reset_index()
         
         # 4. Forzamos el renombrado técnico definitivo para blindar el tablero financiero
         df_consolidado.rename(columns={'PRECIO_PROVEEDOR_X_CANTIDAD': 'COSTO_PROVEEDOR'}, inplace=True)
@@ -139,33 +155,61 @@ def cargar_y_limpiar_datos(archivo):
     except Exception as e:
         return None, f"Error en procesador: {str(e)}"
 
-def procesar_seguimiento_diario(archivo_hoy, archivo_ayer):
-    """Cruza de manera quirúrgica el reporte actual frente al del día anterior."""
+def procesar_seguimiento_diario(archivo_hoy, archivo_ayer=None):
+    """Cruza el reporte de hoy contra el de ayer (o, si no se sube, contra el
+    histórico persistido en RUTA_BASE_MAESTRA) y acumula los días consecutivos
+    que cada guía lleva con el mismo ESTATUS_BASE. Esto evita depender de la
+    'fecha de último movimiento' del reporte, que Dropy no siempre actualiza."""
+    df_previo = None
+    if archivo_ayer is not None:
+        df_previo, err_ayer = cargar_y_limpiar_datos(archivo_ayer)
+        if err_ayer:
+            return None, f"Error en reporte de Ayer: {err_ayer}"
+        df_previo['ID'] = df_previo['ID'].astype(str).str.strip()
+    elif os.path.exists(RUTA_BASE_MAESTRA):
+        try:
+            df_previo = pd.read_csv(RUTA_BASE_MAESTRA, dtype={"ID": str})
+        except Exception:
+            df_previo = None
+
     df_hoy, err_hoy = cargar_y_limpiar_datos(archivo_hoy)
-    df_ayer, err_ayer = cargar_y_limpiar_datos(archivo_ayer)
-    
-    if err_hoy: return None, f"Error en reporte de Hoy: {err_hoy}"
-    if err_ayer: return None, f"Error en reporte de Ayer: {err_ayer}"
-    
+    if err_hoy:
+        return None, f"Error en reporte de Hoy: {err_hoy}"
     df_hoy['ID'] = df_hoy['ID'].astype(str).str.strip()
-    df_ayer['ID'] = df_ayer['ID'].astype(str).str.strip()
-    
+
+    if df_previo is None or df_previo.empty:
+        df_hoy['DIAS_SIN_MOVIMIENTO'] = 0
+        return df_hoy, None
+
+    columnas_previas = ['ID', 'ESTATUS_BASE']
+    if 'DIAS_SIN_MOVIMIENTO' in df_previo.columns:
+        columnas_previas.append('DIAS_SIN_MOVIMIENTO')
+
     # Cruce indexado por llave primaria ID
     df_cruce = pd.merge(
         df_hoy,
-        df_ayer[['ID', 'ESTATUS_BASE']],
+        df_previo[columnas_previas],
         on='ID',
         how='left',
-        suffixes=('_hoy', '_ayer')
+        suffixes=('', '_ayer')
     )
-    
-    # Algoritmo 'Sin Cambios': Si el estado hoy es idéntico al de ayer, se activa la bandera
+
     def calcular_estancamiento(row):
-        if pd.isna(row['ESTATUS_BASE_ayer']):
+        if pd.isna(row.get('ESTATUS_BASE_ayer')):
             return 0
-        if str(row['ESTATUS_BASE_hoy']) == str(row['ESTATUS_BASE_ayer']):
-            return 1  
-        return 0
-        
+        if str(row['ESTATUS_BASE']) != str(row['ESTATUS_BASE_ayer']):
+            return 0
+        dias_previos = row.get('DIAS_SIN_MOVIMIENTO_ayer', 0)
+        dias_previos = 0 if pd.isna(dias_previos) else int(dias_previos)
+        return dias_previos + 1
+
     df_cruce['DIAS_SIN_MOVIMIENTO'] = df_cruce.apply(calcular_estancamiento, axis=1)
+    if 'DIAS_SIN_MOVIMIENTO_ayer' in df_cruce.columns:
+        df_cruce = df_cruce.drop(columns=['DIAS_SIN_MOVIMIENTO_ayer'])
+    # Conservamos el estatus de ayer como ESTATUS_BASE_ANTERIOR para que Trazabilidad
+    # pueda clasificar entradas/salidas de estado (novedad, oficina, nuevos, etc.)
+    if 'ESTATUS_BASE_ayer' in df_cruce.columns:
+        df_cruce = df_cruce.rename(columns={'ESTATUS_BASE_ayer': 'ESTATUS_BASE_ANTERIOR'})
+
+    guardar_en_memoria(df_cruce.drop(columns=['ESTATUS_BASE_ANTERIOR'], errors='ignore'))
     return df_cruce, None
